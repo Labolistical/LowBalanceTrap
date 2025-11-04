@@ -1,0 +1,18 @@
+ethereum_rpc = "https://rpc.testnet.hoodi.xyz"
+drosera_rpc = "https://relay.hoodi.drosera.io"
+eth_chain_id = 560048
+drosera_address = "0x91cB447BaFc6e0EA0F4Fe056F5a9b1F14bb06e5D"
+
+[traps]
+
+[traps.low_balance]
+path = "out/LowBalanceTrap.sol/LowBalanceTrap.json"
+response_contract = "0x243f485AeA156431De2eFf0dA6b0d9551AB2aa83"
+response_function = "respondWithLowBalance(address,uint256,string)"
+cooldown_period_blocks = 30
+min_number_of_operators = 1
+max_number_of_operators = 3
+block_sample_size = 20
+private_trap = true
+whitelist = ["0xA7657Af26b7Cd3c90e85Ae6e8E0Ba90e9E642a9b"]
+
