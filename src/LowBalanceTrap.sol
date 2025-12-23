@@ -3,18 +3,13 @@ pragma solidity ^0.8.20;
 
 import {ITrap} from "./interfaces/ITrap.sol";
 
-/*
-  LowBalanceTrap (no constructor args):
-  - setTarget(address)
-  - setThreshold(uint256)
-  - collect() returns abi.encode(target,balance)
-  - shouldRespond(bytes[] calldata) deterministic
-*/
 contract LowBalanceTrap is ITrap {
     address public target;
     uint256 public threshold;
     address public owner;
-    address public responseContract;
+
+    event TargetSet(address target);
+    event ThresholdSet(uint256 threshold);
 
     modifier onlyOwner() {
         require(msg.sender == owner, "only owner");
@@ -26,34 +21,67 @@ contract LowBalanceTrap is ITrap {
     }
 
     function setTarget(address _target) external onlyOwner {
+        require(_target != address(0), "zero address");
         target = _target;
+        emit TargetSet(_target);
     }
 
     function setThreshold(uint256 _threshold) external onlyOwner {
         threshold = _threshold;
+        emit ThresholdSet(_threshold);
     }
 
-    function setResponseContract(address _resp) external onlyOwner {
-        responseContract = _resp;
+    // Snapshot everything needed for deterministic evaluation
+    function collect()
+        external
+        view
+        override
+        returns (bytes memory)
+    {
+        return abi.encode(
+            target,
+            address(target).balance,
+            threshold
+        );
     }
 
-    function collect() external view returns (bytes memory) {
-        address t = target;
-        uint256 bal = address(t).balance;
-        return abi.encode(t, bal);
-    }
+    function shouldRespond(
+        bytes[] calldata data
+    )
+        external
+        pure
+        override
+        returns (bool, bytes memory)
+    {
+        if (data.length < 2) return (false, bytes(""));
 
-    function shouldRespond(bytes[] calldata data) external view returns (bool, bytes memory) {
-        if (data.length == 0) return (false, bytes(""));
-
-        (address t, uint256 bal) = abi.decode(data[0], (address, uint256));
-
-        if (bal < threshold) {
-            string memory reason = "low balance";
-            bytes memory payload = abi.encode(t, bal, reason);
-            return (true, payload);
+        if (data[0].length == 0 || data[1].length == 0) {
+            return (false, bytes(""));
         }
 
-        return (false, bytes(""));
+        (
+            address targetNow,
+            uint256 balanceNow,
+            uint256 thresholdNow
+        ) = abi.decode(data[0], (address, uint256, uint256));
+
+        (
+            ,
+            uint256 balancePrev,
+        ) = abi.decode(data[1], (address, uint256, uint256));
+
+        bool crossedDown =
+            balancePrev >= thresholdNow &&
+            balanceNow < thresholdNow;
+
+        if (!crossedDown) return (false, bytes(""));
+
+        bytes memory payload = abi.encode(
+            targetNow,
+            balanceNow,
+            "low balance"
+        );
+
+        return (true, payload);
     }
 }
